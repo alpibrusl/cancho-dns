@@ -8,7 +8,7 @@ embedded by the build, gated against the ceiling.
    constant adds no label, so the manifest can describe the program that contains it -- the fixed point);
 3. pass 2: derive again WITH the generated file and require the same report -- the fixed point, or the
    embedding is refused;
-4. require every derived label to be within authority/server.ceiling and `bounded` true.
+4. require every derived label to be within authority/server.ceiling, and what the report is unbounded by to be exactly its `unbounded-by` lines.
 
     python3 scripts/manifest.py            # regenerate, then check
     python3 scripts/manifest.py --check    # change nothing; exit 1 on drift
@@ -117,14 +117,28 @@ def label_text(label):
 
 def ceiling():
     return [l.strip() for l in (ROOT / "authority/server.ceiling").read_text().splitlines()
-            if l.strip() and not l.strip().startswith("#")]
+            if l.strip() and not l.strip().startswith("#") and not l.strip().startswith(UNBOUNDED)]
+
+
+# A line `unbounded-by LABEL` of the ceiling: a label the compiler says makes the report unbounded.
+UNBOUNDED = "unbounded-by "
+
+
+def unbounded_by():
+    return sorted(l.strip()[len(UNBOUNDED):] for l in (ROOT / "authority/server.ceiling").read_text().splitlines()
+                  if l.strip().startswith(UNBOUNDED))
 
 
 def gate(authority):
     problems = []
     allowed = set(ceiling())
-    if not authority.get("bounded", False):
-        problems.append("bounded is false")
+    # what the compiler says the report is unbounded by is held exactly (since compiler 0.1.1, as cancho-gateway's scripts/authority.py does):
+    # one label more fails, and so does a ceiling that still names a label the program has since narrowed
+    found = sorted(authority.get("unbounded_by", []))
+    if found != unbounded_by():
+        problems.append("the report is unbounded by %s, and authority/server.ceiling says %s" % (found, unbounded_by()))
+    if authority.get("bounded", False) != (not found):
+        problems.append("bounded is %s with unbounded_by %s" % (authority.get("bounded"), found))
     if authority.get("foreign_symbols"):
         problems.append("foreign symbols %s" % authority["foreign_symbols"])
     for label in authority["labels"]:
