@@ -14,3 +14,7 @@ net_out("")
 poll
 udp_recv
 udp_send
+# The labels the compiler says make the report unbounded, held exactly by scripts/manifest.py: the addresses come from the configuration, so the
+# network is held unnarrowed both ways, as it always was; since 0.1.1 the compiler says so.
+unbounded-by net_in("")
+unbounded-by net_out("")

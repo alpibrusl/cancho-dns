@@ -37,7 +37,9 @@ class Introspect(unittest.TestCase):
         point -- not null, bounded, and its labels are exactly the ceiling's."""
         doc = json.loads(run("introspect").stdout)
         self.assertIsNotNone(doc["authority"], "the build embeds the report")
-        self.assertTrue(doc["authority"]["bounded"])
+        # the network is held unnarrowed both ways, and since compiler 0.1.1 the report says so (authority/server.ceiling, `unbounded-by`)
+        self.assertFalse(doc["authority"]["bounded"])
+        self.assertEqual(sorted(doc["authority"]["unbounded_by"]), ['net_in("")', 'net_out("")'])
         self.assertGreater(len(doc["authority"]["labels"]), 5)
 
     def test_every_rule_has_a_tag_a_summary_and_a_repairability(self):

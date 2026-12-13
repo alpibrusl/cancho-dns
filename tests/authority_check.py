@@ -7,7 +7,7 @@ Runs `cancho authority --std --output json` over the sources and compares the la
 one label per line (`io_write`, or `fs_read("/dev/urandom")` for a label with an argument). It fails if the program
 performs a label the ceiling does not list (authority grew: the ceiling is edited in the same change, in review), if
 the ceiling lists a label the program no longer performs (a ceiling only comes down, so a stale one is a failure
-too), or if the report is not bounded, names a foreign symbol, or could not be produced. `--expect-failure` inverts
+too), or if the report is unbounded by anything but the ceiling's `unbounded-by LABEL` lines, names a foreign symbol, or could not be produced. `--expect-failure` inverts
 the exit status, which is how CI shows that the gate can fail (it is run once with a ceiling that must be refused).
 """
 
@@ -34,14 +34,18 @@ def main():
         problems.append("`cancho authority` failed: " + done.stderr.strip()[-300:])
     else:
         report = json.loads(done.stdout)
-        ceiling = {line.strip() for line in open(ceiling_file) if line.strip() and not line.startswith("#")}
+        lines = [line.strip() for line in open(ceiling_file) if line.strip() and not line.startswith("#")]
+        ceiling = {line for line in lines if not line.startswith("unbounded-by ")}
+        unbounded = sorted(line[len("unbounded-by "):] for line in lines if line.startswith("unbounded-by "))
         performed = labels(report)
         for label in sorted(performed - ceiling):
             problems.append("performs %s, which the ceiling does not allow" % label)
         for label in sorted(ceiling - performed):
             problems.append("the ceiling allows %s, which nothing performs (a ceiling only comes down)" % label)
-        if not report["bounded"]:
-            problems.append("the report is not bounded: " + ", ".join(report["unbounded_by"]))
+        if sorted(report["unbounded_by"]) != unbounded:
+            problems.append("the report is unbounded by %s, and the ceiling says %s" % (sorted(report["unbounded_by"]), unbounded))
+        if report["bounded"] != (not report["unbounded_by"]):
+            problems.append("bounded is %s with unbounded_by %s" % (report["bounded"], report["unbounded_by"]))
         if report["foreign_symbols"]:
             problems.append("foreign symbols are reachable: " + ", ".join(report["foreign_symbols"]))
     for p in problems:

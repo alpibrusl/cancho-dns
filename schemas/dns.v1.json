@@ -486,6 +486,9 @@
               },
               "bounded": {
                 "type": "boolean"
+              },
+              "confinement": {
+                "type": "string"
               }
             },
             "required": [
@@ -512,6 +515,12 @@
           "type": "integer"
         },
         "pure": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "never_touches": {
           "type": "array",
           "items": {
             "type": "string"
